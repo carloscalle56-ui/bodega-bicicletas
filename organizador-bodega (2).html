@@ -1,0 +1,707 @@
+<title>Organizador de bodega</title>
+<meta name="claude:search" content="Organizador de bodega o almacén con dos pestañas, Piso y Colgadas. Cada una muestra dos estanterías paralelas con un pasillo vacío en el medio, marcado como piso industrial. Las casillas se añaden, se numeran, se describen y se arrastran para reordenarlas o pasarlas de una línea a otra. Incluye búsqueda con resaltado y respaldo JSON. Los datos se guardan en el navegador.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: letrero superior con franja de seguridad y pestañas, barra de herramientas, plano a tres columnas (estantería izquierda, pasillo con marcas de piso, estantería derecha) y panel lateral.
+   Cada zona tiene su color de señalización: Piso amarillo, Colgadas azul. */
+:root{
+  --bg:#e5e8ec;
+  --surface:#ffffff;
+  --ink:#0f1720;
+  --muted:#4b5563;
+  --line:#0f1720;
+  --soft:#dfe3e8;
+  --bar:#0f1720;
+  --bar-ink:#f4f6f8;
+  --zone:#ffbe0b;
+  --zone-ink:#0f1720;
+  --accent:#0b57d0;
+  --accent-ink:#ffffff;
+  --hl:#ff5fa8;
+  --hl-ink:#0f1720;
+  --danger:#c5221f;
+  --font-display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+body[data-zone="colgadas"]{--zone:#2457f5;--zone-ink:#ffffff}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0a0d11;--surface:#141a22;--ink:#eef2f6;--muted:#a3acb8;--line:#d5dce5;--soft:#222a35;
+    --bar:#1a222c;--bar-ink:#f4f6f8;--accent:#6ea8ff;--accent-ink:#0a0d11;--danger:#ff7b72;color-scheme:dark;
+  }
+  :root:not([data-theme="light"]) body[data-zone="colgadas"]{--zone:#5b8cff;--zone-ink:#0a0d11}
+}
+:root[data-theme="dark"]{
+  --bg:#0a0d11;--surface:#141a22;--ink:#eef2f6;--muted:#a3acb8;--line:#d5dce5;--soft:#222a35;
+  --bar:#1a222c;--bar-ink:#f4f6f8;--accent:#6ea8ff;--accent-ink:#0a0d11;--danger:#ff7b72;color-scheme:dark;
+}
+:root[data-theme="dark"] body[data-zone="colgadas"]{--zone:#5b8cff;--zone-ink:#0a0d11}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 56px;
+}
+body.panel-open{transition:padding-right .15s}
+@media (min-width:1100px){body.panel-open{padding-right:396px}}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* letrero superior */
+.masthead{border:3px solid var(--line);background:var(--bar)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding:14px 18px;color:var(--bar-ink)}
+.brand{display:flex;align-items:center;gap:14px;font-family:var(--font-display);font-weight:700;font-size:32px;letter-spacing:.03em;text-transform:uppercase;line-height:1}
+.logo{width:38px;height:38px;background:var(--zone);border:2px solid var(--bar-ink);position:relative;flex:none}
+.logo::before{content:"";position:absolute;inset:6px;background:repeating-linear-gradient(to bottom,var(--zone-ink) 0 4px,transparent 4px 9px)}
+.tabs{display:flex;gap:10px}
+.tab{
+  background:transparent;border:2px solid var(--bar-ink);color:var(--bar-ink);
+  font-family:var(--font-display);font-weight:700;font-size:24px;letter-spacing:.05em;text-transform:uppercase;line-height:1;
+  padding:9px 18px;display:flex;align-items:center;gap:10px;
+}
+.tab:hover{background:rgba(255,255,255,.14)}
+.tab[aria-selected="true"]{background:var(--zone);border-color:var(--zone);color:var(--zone-ink)}
+.tab .n{font-family:var(--font-body);font-size:12px;font-weight:600;border:2px solid currentColor;padding:1px 6px;letter-spacing:0}
+.hazard{height:12px;background:repeating-linear-gradient(-45deg,var(--zone) 0 12px,var(--bar) 12px 24px);border-top:3px solid var(--line)}
+
+/* herramientas */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 280px;min-width:0;display:flex;align-items:stretch;border:2px solid var(--line);background:var(--surface)}
+.search input{flex:1;min-width:0;border:0;background:transparent;padding:10px 12px;outline-offset:-3px}
+.search .info{align-self:center;padding:0 10px;color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.search .clear{border:0;border-left:2px solid var(--line);background:transparent;padding:0 12px;font-weight:600}
+.search .clear[hidden]{display:none}
+.btn{border:2px solid var(--line);background:var(--surface);padding:8px 14px;font-weight:600;white-space:nowrap;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--line)}
+.btn:active{transform:none;box-shadow:none}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.danger:hover{box-shadow:3px 3px 0 var(--danger)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.status{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.status.warn{color:var(--danger);font-weight:600}
+.hint{margin:-6px 0 0;font-size:12px;color:var(--muted)}
+.hint kbd{font-family:var(--font-body);font-size:11px;font-weight:600;border:1.5px solid var(--muted);padding:0 5px}
+
+/* plano */
+.plan{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,200px) minmax(0,1fr);align-items:stretch;min-height:440px;
+  border:3px solid var(--line);border-top:10px solid var(--zone);background:var(--surface);
+}
+.col{display:flex;flex-direction:column;gap:10px;padding:14px;min-width:0;transition:background .1s}
+.col.drop-target{background:var(--soft)}
+.col-head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid var(--line);padding-bottom:10px}
+.col-head h2{margin:0;display:flex;align-items:center;font-family:var(--font-display);font-size:26px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+.col-head .count{display:inline-block;background:var(--ink);color:var(--surface);font-family:var(--font-body);font-size:12px;font-weight:600;letter-spacing:0;padding:2px 8px;margin-left:10px}
+.col-head .count:empty{display:none}
+.col-head .btn{padding:6px 12px;font-size:13px;background:var(--zone);border-color:var(--line);color:var(--zone-ink)}
+.cells{position:relative;display:flex;flex-direction:column;gap:10px}
+
+.cell{
+  position:relative;display:flex;align-items:stretch;width:100%;min-height:60px;text-align:left;cursor:grab;user-select:none;-webkit-user-select:none;
+  background:var(--surface);border:2px solid var(--line);border-bottom:6px solid var(--zone);
+}
+.cell:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--line)}
+.cell:active{cursor:grabbing}
+.cell .plate{
+  flex:none;min-width:70px;display:flex;align-items:center;justify-content:center;padding:0 12px;
+  background:var(--zone);color:var(--zone-ink);border-right:2px solid var(--line);
+}
+.cell .num{font-family:var(--font-display);font-weight:700;font-size:32px;line-height:1;letter-spacing:.02em;overflow-wrap:anywhere;text-align:center}
+.cell .txt{flex:1;min-width:0;display:flex;align-items:center;padding:6px 36px 6px 12px;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell .txt.none{opacity:.55;font-style:italic}
+.cell .txt span{overflow:hidden;text-overflow:ellipsis}
+.cell .grip{
+  position:absolute;right:10px;top:50%;width:12px;height:18px;margin-top:-9px;opacity:.45;
+  background:radial-gradient(circle,var(--ink) 1.5px,transparent 2px) 0 0/6px 6px;
+}
+.cell:hover .grip{opacity:.9}
+.cell.has::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;background:var(--ink)}
+.cell.sel{outline:3px solid var(--accent);outline-offset:2px}
+.cell.match{background:var(--hl);color:var(--hl-ink)}
+.cell.match .txt{color:var(--hl-ink)}
+.cell.match .grip{background-image:radial-gradient(circle,var(--hl-ink) 1.5px,transparent 2px)}
+.cell.match.has::after{background:var(--hl-ink)}
+.cell.cur{outline:3px solid var(--ink);outline-offset:2px}
+.cell.dim{opacity:.28}
+.cell.dragging{opacity:.35;transform:none;box-shadow:none}
+.cell.moved{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.95)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
+.cell.match mark{background:var(--hl-ink);color:var(--hl)}
+.dropline{position:absolute;left:0;right:0;height:6px;margin-top:-3px;background:var(--ink);pointer-events:none;z-index:3}
+.dropline::before,.dropline::after{content:"";position:absolute;top:-4px;width:6px;height:14px;background:var(--ink)}
+.dropline::before{left:-3px}.dropline::after{right:-3px}
+.add-row{width:100%;border:2px dashed var(--muted);background:transparent;color:var(--muted);padding:12px;font-weight:600}
+.add-row:hover{border-color:var(--line);border-style:solid;color:var(--ink);background:var(--soft)}
+.empty{margin:4px 0;color:var(--muted);font-size:13px}
+
+/* pasillo: marcas de piso industrial */
+.aisle{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  border-left:3px solid var(--line);border-right:3px solid var(--line);background:var(--soft);
+}
+.aisle::before,.aisle::after{
+  content:"";position:absolute;top:0;bottom:0;width:14px;
+  background:repeating-linear-gradient(-45deg,var(--zone) 0 8px,var(--ink) 8px 16px);
+}
+.aisle::before{left:0}.aisle::after{right:0}
+.aisle .mid{
+  position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;
+  background:repeating-linear-gradient(to bottom,var(--zone) 0 28px,transparent 28px 56px);
+}
+.aisle .tag{
+  position:sticky;top:38vh;z-index:1;writing-mode:vertical-rl;transform:rotate(180deg);
+  font-family:var(--font-display);font-weight:700;font-size:28px;letter-spacing:.5em;text-transform:uppercase;
+  background:var(--ink);color:var(--surface);padding:18px 8px 10px;border:3px solid var(--surface);outline:2px solid var(--ink);
+}
+
+/* panel lateral */
+.panel{
+  position:fixed;top:0;right:0;bottom:0;width:380px;max-width:100vw;z-index:20;
+  background:var(--surface);border-left:3px solid var(--line);display:flex;flex-direction:column;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) 16px;gap:16px;overflow-y:auto;
+}
+.panel[hidden]{display:none}
+.panel-band{height:10px;flex:none;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 -16px;background:var(--zone);margin-top:0}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-top:max(0px,env(safe-area-inset-top,0px))}
+.panel-head .who{display:flex;align-items:center;gap:12px;min-width:0}
+.panel-head .plate{min-width:64px;max-width:150px;padding:6px 12px;background:var(--zone);color:var(--zone-ink);border:2px solid var(--line);font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1;text-align:center;overflow-wrap:anywhere}
+.panel-head h3{margin:0;font-family:var(--font-display);font-size:24px;text-transform:uppercase;letter-spacing:.05em;line-height:1}
+.panel-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.field input,.field textarea{border:2px solid var(--line);background:var(--bg);padding:10px 12px;width:100%}
+.field input{font-family:var(--font-display);font-weight:700;font-size:32px;letter-spacing:.02em;line-height:1.1}
+.field textarea{min-height:200px;resize:vertical}
+.field .help{font-size:12px;color:var(--muted)}
+.panel-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.confirm-row{display:flex;gap:8px;flex-wrap:wrap}
+.saved{font-size:12px;color:var(--muted)}
+
+/* ventana modal */
+.overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.overlay[hidden]{display:none}
+.modal{background:var(--surface);border:3px solid var(--line);border-top:10px solid var(--zone);width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.modal h3{margin:0;font-family:var(--font-display);font-size:30px;text-transform:uppercase;letter-spacing:.05em;line-height:1}
+.modal p{margin:0}
+.modal textarea{width:100%;min-height:200px;border:2px solid var(--line);background:var(--bg);padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.modal .note{font-size:12px;color:var(--muted)}
+.modal .err{color:var(--danger);font-weight:600;font-size:13px}
+@media (max-width:760px){
+  .panel{top:auto;width:100%;max-height:75vh;border-left:0;border-top:3px solid var(--line)}
+  .brand{font-size:26px}
+  .cell .num{font-size:26px}
+  .cell .plate{min-width:56px;padding:0 8px}
+  .col{padding:8px}
+  .cell .txt{padding-right:30px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <div class="masthead">
+    <header class="top">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><span>Organizador de bodega</span></div>
+      <div class="tabs" role="tablist" aria-label="Zonas de la bodega">
+        <button class="tab" role="tab" id="tab-piso" data-tab="piso" aria-selected="true">Piso <span class="n" id="n-piso">0</span></button>
+        <button class="tab" role="tab" id="tab-colgadas" data-tab="colgadas" aria-selected="false">Colgadas <span class="n" id="n-colgadas">0</span></button>
+      </div>
+    </header>
+    <div class="hazard" aria-hidden="true"></div>
+  </div>
+
+  <div class="tools">
+    <div class="search">
+      <input id="q" type="search" placeholder="Buscar por número o palabra clave ( / )" autocomplete="off" aria-label="Buscar casillas">
+      <span class="info" id="q-info" aria-live="polite"></span>
+      <button class="clear" id="q-clear" hidden aria-label="Borrar búsqueda">Borrar</button>
+    </div>
+    <button class="btn" id="btn-export">Exportar JSON</button>
+    <button class="btn" id="btn-import">Importar JSON</button>
+    <button class="btn danger" id="btn-reset">Limpiar vista</button>
+    <span class="status" id="status">Guardado automático</span>
+  </div>
+  <p class="hint">Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.</p>
+
+  <main class="plan" id="plan" aria-label="Plano de la zona">
+    <section class="col" data-side="left" aria-labelledby="h-left">
+      <div class="col-head"><h2 id="h-left">Izquierda<span class="count" id="c-left"></span></h2><button class="btn" data-add="left">+ Casilla</button></div>
+      <div class="cells" id="cells-left"></div>
+      <button class="add-row" data-add="left">+ Añadir casilla a la izquierda</button>
+    </section>
+    <div class="aisle" aria-label="Pasillo, sin casillas"><div class="mid"></div><span class="tag">Pasillo</span></div>
+    <section class="col" data-side="right" aria-labelledby="h-right">
+      <div class="col-head"><h2 id="h-right">Derecha<span class="count" id="c-right"></span></h2><button class="btn" data-add="right">+ Casilla</button></div>
+      <div class="cells" id="cells-right"></div>
+      <button class="add-row" data-add="right">+ Añadir casilla a la derecha</button>
+    </section>
+  </main>
+</div>
+
+<aside class="panel" id="panel" hidden aria-label="Detalle de la casilla">
+  <div class="panel-band" aria-hidden="true"></div>
+  <div class="panel-head">
+    <div class="who">
+      <div class="plate" id="p-plate">—</div>
+      <div><h3>Casilla</h3><p id="p-sub"></p></div>
+    </div>
+    <button class="btn" id="p-close" aria-label="Cerrar panel">Cerrar</button>
+  </div>
+  <div class="field">
+    <label for="f-num">Número o código</label>
+    <input id="f-num" type="text" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="field">
+    <label for="f-desc">Descripción</label>
+    <textarea id="f-desc" placeholder="Producto, referencia, cantidad, observaciones…"></textarea>
+    <span class="help">Los cambios se guardan solos mientras escribes.</span>
+  </div>
+  <div class="panel-foot">
+    <span class="saved" id="p-saved"></span>
+    <div id="p-del-zone"><button class="btn danger" id="p-del">Eliminar casilla</button></div>
+  </div>
+</aside>
+
+<div class="overlay" id="overlay" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-title"></div></div>
+
+<script>
+(function(){
+  var KEYS={piso:'bodega:piso:v1',colgadas:'bodega:colgadas:v1',tab:'bodega:tab:v1'};
+  var NAMES={piso:'Piso',colgadas:'Colgadas'};
+  var SIDES={left:'Izquierda',right:'Derecha'};
+  var mem={}, storageOk=true;
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){storageOk=false;return mem[k]==null?null:mem[k]}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){storageOk=false;mem[k]=v}}
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+  function $(s){return document.querySelector(s)}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function clock(){return new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+
+  function seed(tab){
+    var mk=function(n,d){return {id:uid(),num:String(n),desc:d||''}};
+    if(tab==='piso') return {
+      left:[mk(1,'Ejemplo: cajas de tornillería surtida, 40 unidades'),mk(2),mk(3,'Ejemplo: sacos de cemento, revisar fecha'),mk(4),mk(5)],
+      right:[mk(6),mk(7,'Ejemplo: estibas vacías'),mk(8),mk(9),mk(10)]
+    };
+    return {
+      left:[mk(101,'Ejemplo: mangueras de 1/2 pulgada'),mk(102),mk(103,'Ejemplo: cables de acero, rollo de 50 m'),mk(104)],
+      right:[mk(105),mk(106,'Ejemplo: cadenas y ganchos'),mk(107),mk(108)]
+    };
+  }
+  function cleanList(a){
+    var seen={};
+    return (Array.isArray(a)?a:[]).map(function(c){
+      c=c||{};
+      var id=String(c.id||uid()); while(seen[id]) id=uid(); seen[id]=1;
+      return {id:id,num:String(c.num==null?'':c.num),desc:String(c.desc==null?'':c.desc)};
+    });
+  }
+  function cleanPage(p){p=p||{};return {left:cleanList(p.left),right:cleanList(p.right)}}
+  function load(tab){
+    var raw=lsGet(KEYS[tab]);
+    if(raw==null) return seed(tab);
+    try{return cleanPage(JSON.parse(raw))}catch(e){return seed(tab)}
+  }
+
+  var data={piso:load('piso'),colgadas:load('colgadas')};
+  var tab=lsGet(KEYS.tab)==='colgadas'?'colgadas':'piso';
+  var sel=null;
+  var confirmDel=false;
+  var curMatch=-1;
+  var saveTimer=null;
+  var drag=null, dropTo=null;
+
+  function saveTab(t){
+    lsSet(KEYS[t],JSON.stringify(data[t]));
+    var st=$('#status');
+    if(storageOk){st.textContent='Guardado '+clock();st.className='status'}
+    else{st.textContent='Sin almacenamiento del navegador: exporta un respaldo';st.className='status warn'}
+  }
+  function saveAll(){saveTab('piso');saveTab('colgadas');lsSet(KEYS.tab,tab)}
+
+  /* búsqueda */
+  function terms(){return $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean)}
+  function matches(c,t){
+    var hay=(c.num+' '+c.desc).toLowerCase();
+    return t.every(function(x){return hay.indexOf(x)>-1});
+  }
+  function hl(text,t){
+    if(!t.length) return esc(text);
+    var re=new RegExp('('+t.map(function(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}).join('|')+')','gi');
+    return String(text).split(re).map(function(p,i){return i%2?'<mark>'+esc(p)+'</mark>':esc(p)}).join('');
+  }
+  function snippet(desc,t){
+    var low=desc.toLowerCase(),at=-1;
+    for(var i=0;i<t.length;i++){var k=low.indexOf(t[i]);if(k>-1&&(at<0||k<at)) at=k}
+    if(at<0) return '';
+    var s=Math.max(0,at-18),e=Math.min(desc.length,at+70);
+    return (s>0?'…':'')+desc.slice(s,e).replace(/\s+/g,' ')+(e<desc.length?'…':'');
+  }
+
+  /* dibujo */
+  function cellHTML(c,side,t){
+    var m=t.length?matches(c,t):false;
+    var has=!!c.desc.trim();
+    var cls='cell'+(has?' has':'')+(sel&&sel.id===c.id?' sel':'')+(m?' match':'')+(t.length&&!m?' dim':'');
+    var txt;
+    if(!has) txt='<div class="txt none">Sin descripción</div>';
+    else{
+      var shown=(m&&t.length)?(snippet(c.desc,t)||c.desc):c.desc.replace(/\s+/g,' ');
+      txt='<div class="txt"><span>'+hl(shown,t)+'</span></div>';
+    }
+    return '<div class="'+cls+'" role="button" tabindex="0" draggable="true" data-id="'+esc(c.id)+'" data-side="'+side+'" aria-label="Casilla '+esc(c.num||'sin número')+(has?', con descripción':'')+'. Alt y flechas para mover.">'+
+      '<span class="plate"><span class="num">'+(c.num?hl(c.num,t):'—')+'</span></span>'+txt+'<span class="grip" aria-hidden="true"></span></div>';
+  }
+  function render(){
+    var t=terms(), page=data[tab];
+    document.body.setAttribute('data-zone',tab);
+    ['left','right'].forEach(function(side){
+      var list=page[side];
+      $('#cells-'+side).innerHTML=list.length?list.map(function(c){return cellHTML(c,side,t)}).join(''):'<p class="empty">Sin casillas en esta línea. Añade una o suelta aquí una casilla.</p>';
+      $('#c-'+side).textContent=list.length?String(list.length):'';
+    });
+    ['piso','colgadas'].forEach(function(k){
+      $('#tab-'+k).setAttribute('aria-selected',String(k===tab));
+      $('#n-'+k).textContent=data[k].left.length+data[k].right.length;
+    });
+    updateInfo(t);
+  }
+  function matchEls(){return Array.prototype.slice.call(document.querySelectorAll('.cell.match'))}
+  function updateInfo(t){
+    t=t||terms();
+    var info=$('#q-info'),clr=$('#q-clear');
+    clr.hidden=!t.length;
+    if(!t.length){info.textContent='';return}
+    var n=matchEls().length;
+    info.textContent=n?(n+(n===1?' coincidencia':' coincidencias')):'Sin coincidencias';
+  }
+  function jump(dir){
+    var els=matchEls(); if(!els.length) return;
+    els.forEach(function(e){e.classList.remove('cur')});
+    curMatch=(curMatch+(dir||1)+els.length)%els.length;
+    var el=els[curMatch]; el.classList.add('cur');
+    el.scrollIntoView({block:'center',behavior:'smooth'});
+  }
+
+  /* acciones sobre casillas */
+  function findCell(side,id){
+    var l=data[tab][side];
+    for(var i=0;i<l.length;i++) if(l[i].id===id) return {c:l[i],i:i,list:l};
+    return null;
+  }
+  function nextNum(){
+    var max=0,any=false;
+    ['left','right'].forEach(function(s){data[tab][s].forEach(function(c){
+      if(/^\d+$/.test(c.num)){any=true;max=Math.max(max,parseInt(c.num,10))}
+    })});
+    return String(any?max+1:data[tab].left.length+data[tab].right.length+1);
+  }
+  function addCell(side){
+    var c={id:uid(),num:nextNum(),desc:''};
+    data[tab][side].push(c);
+    saveTab(tab);
+    openPanel(side,c.id,true);
+    var el=document.querySelector('.cell[data-id="'+c.id+'"]');
+    if(el) el.scrollIntoView({block:'nearest'});
+  }
+  function removeSelected(){
+    if(!sel) return;
+    var f=findCell(sel.side,sel.id); if(!f) return;
+    f.list.splice(f.i,1);
+    saveTab(tab);
+    closePanel();
+  }
+  /* mover: idx es la posición de inserción en la lista de destino antes de quitar la casilla */
+  function moveCell(fromSide,id,toSide,idx){
+    var f=findCell(fromSide,id); if(!f) return false;
+    var to=data[tab][toSide];
+    var item=f.c;
+    f.list.splice(f.i,1);
+    if(f.list===to&&f.i<idx) idx--;
+    idx=Math.max(0,Math.min(idx,to.length));
+    if(f.list===to&&idx===f.i){to.splice(idx,0,item);return false}
+    to.splice(idx,0,item);
+    saveTab(tab);
+    var st=$('#status');st.textContent='Movida a '+SIDES[toSide].toLowerCase()+', posición '+(idx+1)+' · '+clock();st.className='status';
+    if(sel&&sel.id===id){sel.side=toSide;$('#p-sub').textContent=NAMES[tab]+' · línea '+SIDES[toSide].toLowerCase()}
+    render();
+    var el=document.querySelector('.cell[data-id="'+id+'"]');
+    if(el){el.classList.add('moved');el.scrollIntoView({block:'nearest'})}
+    return true;
+  }
+
+  /* arrastrar y soltar */
+  function dropIndex(col,y){
+    var els=col.querySelectorAll('.cell');
+    for(var i=0;i<els.length;i++){
+      var r=els[i].getBoundingClientRect();
+      if(y<r.top+r.height/2) return i;
+    }
+    return els.length;
+  }
+  function clearDrop(){
+    var l=document.querySelector('.dropline'); if(l) l.remove();
+    document.querySelectorAll('.col.drop-target').forEach(function(c){c.classList.remove('drop-target')});
+    dropTo=null;
+  }
+  function showDrop(col,idx){
+    var side=col.dataset.side, box=$('#cells-'+side), els=box.querySelectorAll('.cell');
+    var line=document.querySelector('.dropline');
+    if(!line){line=document.createElement('div');line.className='dropline'}
+    if(line.parentNode!==box) box.appendChild(line);
+    var top=0;
+    if(idx<els.length) top=els[idx].offsetTop-5;
+    else if(els.length) top=els[els.length-1].offsetTop+els[els.length-1].offsetHeight+5;
+    line.style.top=top+'px';
+    document.querySelectorAll('.col.drop-target').forEach(function(c){if(c!==col) c.classList.remove('drop-target')});
+    col.classList.add('drop-target');
+    dropTo={side:side,idx:idx};
+  }
+  function endDrag(){
+    clearDrop();
+    document.querySelectorAll('.cell.dragging').forEach(function(c){c.classList.remove('dragging')});
+    drag=null;
+  }
+  document.addEventListener('dragstart',function(e){
+    var cell=e.target.closest&&e.target.closest('.cell'); if(!cell) return;
+    drag={side:cell.dataset.side,id:cell.dataset.id};
+    e.dataTransfer.effectAllowed='move';
+    try{e.dataTransfer.setData('text/plain',drag.id)}catch(x){}
+    setTimeout(function(){cell.classList.add('dragging')},0);
+  });
+  $('#plan').addEventListener('dragover',function(e){
+    if(!drag) return;
+    var col=e.target.closest('.col');
+    if(!col){clearDrop();return}
+    e.preventDefault();
+    e.dataTransfer.dropEffect='move';
+    showDrop(col,dropIndex(col,e.clientY));
+  });
+  $('#plan').addEventListener('dragleave',function(e){
+    if(!drag) return;
+    var rel=e.relatedTarget;
+    if(!rel||!$('#plan').contains(rel)) clearDrop();
+  });
+  $('#plan').addEventListener('drop',function(e){
+    if(!drag) return;
+    e.preventDefault();
+    var d=drag,to=dropTo;
+    endDrag();
+    if(d&&to) moveCell(d.side,d.id,to.side,to.idx);
+  });
+  document.addEventListener('dragend',endDrag);
+
+  /* teclado sobre casillas */
+  $('#plan').addEventListener('keydown',function(e){
+    var cell=e.target.closest&&e.target.closest('.cell'); if(!cell||e.target!==cell) return;
+    var side=cell.dataset.side,id=cell.dataset.id;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel(side,id,true);return}
+    if(!e.altKey) return;
+    var f=findCell(side,id); if(!f) return;
+    var moved=false,toSide=side;
+    if(e.key==='ArrowUp'&&f.i>0) moved=moveCell(side,id,side,f.i-1);
+    else if(e.key==='ArrowDown'&&f.i<f.list.length-1) moved=moveCell(side,id,side,f.i+2);
+    else if((e.key==='ArrowRight'&&side==='left')||(e.key==='ArrowLeft'&&side==='right')){
+      toSide=side==='left'?'right':'left';
+      moved=moveCell(side,id,toSide,Math.min(f.i,data[tab][toSide].length));
+    }else return;
+    e.preventDefault();
+    if(moved){var el=document.querySelector('.cell[data-id="'+id+'"]');if(el) el.focus()}
+  });
+
+  /* panel */
+  function openPanel(side,id,focusNum){
+    var f=findCell(side,id); if(!f) return;
+    sel={side:side,id:id}; confirmDel=false;
+    $('#f-num').value=f.c.num;
+    $('#f-desc').value=f.c.desc;
+    $('#p-plate').textContent=f.c.num||'—';
+    $('#p-sub').textContent=NAMES[tab]+' · línea '+SIDES[side].toLowerCase();
+    $('#p-saved').textContent='';
+    drawDel();
+    $('#panel').hidden=false;
+    document.body.classList.add('panel-open');
+    render();
+    if(focusNum){var n=$('#f-num');n.focus();n.select()}
+  }
+  function closePanel(){
+    sel=null;confirmDel=false;
+    $('#panel').hidden=true;
+    document.body.classList.remove('panel-open');
+    render();
+  }
+  function drawDel(){
+    var z=$('#p-del-zone');
+    if(!confirmDel){z.innerHTML='<button class="btn danger" id="p-del">Eliminar casilla</button>';return}
+    z.innerHTML='<p style="margin:0 0 8px;font-weight:600">¿Eliminar esta casilla y su descripción?</p><div class="confirm-row"><button class="btn danger" id="p-del-yes">Sí, eliminar</button><button class="btn" id="p-del-no">Cancelar</button></div>';
+  }
+  function onEdit(){
+    if(!sel) return;
+    var f=findCell(sel.side,sel.id); if(!f) return;
+    f.c.num=$('#f-num').value;
+    f.c.desc=$('#f-desc').value;
+    $('#p-plate').textContent=f.c.num||'—';
+    render();
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(function(){
+      saveTab(tab);
+      $('#p-saved').textContent='Guardado '+clock();
+    },250);
+  }
+
+  /* modales */
+  var modalOpen=false;
+  function openModal(o){
+    var m=$('#modal');
+    m.innerHTML='<h3 id="m-title">'+esc(o.title)+'</h3>';
+    var body=document.createElement('div');
+    body.style.cssText='display:flex;flex-direction:column;gap:10px';
+    body.innerHTML=o.body||'';
+    m.appendChild(body);
+    var acts=document.createElement('div');acts.className='acts';
+    (o.actions||[]).forEach(function(a){
+      var b=document.createElement('button');
+      b.className='btn'+(a.kind?' '+a.kind:'');b.textContent=a.label;
+      b.addEventListener('click',function(){a.onClick&&a.onClick(body)});
+      acts.appendChild(b);
+    });
+    m.appendChild(acts);
+    $('#overlay').hidden=false;modalOpen=true;
+    var first=m.querySelector('textarea,input,button.primary,button.danger,button');
+    if(first) first.focus();
+    return body;
+  }
+  function closeModal(){$('#overlay').hidden=true;modalOpen=false;$('#modal').innerHTML=''}
+  function nCells(p){return p.left.length+p.right.length}
+
+  function exportJSON(){
+    var out={app:'organizador-bodega',version:1,exportedAt:new Date().toISOString(),piso:data.piso,colgadas:data.colgadas};
+    var txt=JSON.stringify(out,null,2);
+    openModal({
+      title:'Exportar respaldo',
+      body:'<p>Respaldo de <strong>Piso</strong> ('+nCells(data.piso)+' casillas) y <strong>Colgadas</strong> ('+nCells(data.colgadas)+' casillas).</p><textarea id="x-json" readonly spellcheck="false"></textarea><p class="note" id="x-note">Si el navegador no descarga el archivo desde esta vista, usa Copiar y pega el texto en un archivo .json, o abre el archivo HTML de la aplicación en tu equipo.</p>',
+      actions:[
+        {label:'Copiar',onClick:function(){
+          var ta=$('#x-json');
+          var done=function(){$('#x-note').textContent='Copiado al portapapeles.'};
+          var fb=function(){ta.focus();ta.select();try{document.execCommand('copy');done()}catch(e){$('#x-note').textContent='Selecciona el texto y cópialo con Ctrl+C.'}};
+          if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,fb)}else fb();
+        }},
+        {label:'Descargar .json',kind:'primary',onClick:function(){
+          try{
+            var url=URL.createObjectURL(new Blob([txt],{type:'application/json'}));
+            var a=document.createElement('a');
+            a.href=url;a.download='bodega-respaldo-'+new Date().toISOString().slice(0,10)+'.json';
+            document.body.appendChild(a);a.click();a.remove();
+            setTimeout(function(){URL.revokeObjectURL(url)},2000);
+            $('#x-note').textContent='Descarga iniciada. Si no aparece el archivo, usa Copiar.';
+          }catch(e){$('#x-note').textContent='No se pudo descargar. Usa Copiar.'}
+        }},
+        {label:'Cerrar',onClick:closeModal}
+      ]
+    });
+    $('#x-json').value=txt;
+  }
+
+  function importDialog(){
+    openModal({
+      title:'Importar respaldo',
+      body:'<p>Elige un archivo .json o pega su contenido. Se reemplazarán los datos actuales de Piso y Colgadas.</p><input id="i-file" type="file" accept=".json,application/json"><textarea id="i-text" spellcheck="false" placeholder="Pega aquí el JSON del respaldo"></textarea><p class="err" id="i-err" role="alert"></p>',
+      actions:[
+        {label:'Cancelar',onClick:closeModal},
+        {label:'Continuar',kind:'primary',onClick:function(){
+          var err=$('#i-err'),parsed;
+          try{parsed=JSON.parse($('#i-text').value)}catch(e){err.textContent='El texto no es un JSON válido.';return}
+          if(!parsed||typeof parsed!=='object'||(!parsed.piso&&!parsed.colgadas)){err.textContent='No se encontraron las secciones "piso" ni "colgadas".';return}
+          var next={piso:parsed.piso?cleanPage(parsed.piso):data.piso,colgadas:parsed.colgadas?cleanPage(parsed.colgadas):data.colgadas};
+          openModal({
+            title:'Confirmar importación',
+            body:'<p>Se reemplazará lo que hay ahora por:</p><p><strong>Piso:</strong> '+nCells(next.piso)+' casillas<br><strong>Colgadas:</strong> '+nCells(next.colgadas)+' casillas</p><p class="note">Si quieres conservar lo actual, expórtalo antes.</p>',
+            actions:[
+              {label:'Cancelar',onClick:closeModal},
+              {label:'Reemplazar datos',kind:'danger',onClick:function(){
+                data=next;sel=null;confirmDel=false;
+                $('#panel').hidden=true;document.body.classList.remove('panel-open');
+                saveAll();closeModal();render();
+              }}
+            ]
+          });
+        }}
+      ]
+    });
+    $('#i-file').addEventListener('change',function(e){
+      var f=e.target.files&&e.target.files[0]; if(!f) return;
+      var r=new FileReader();
+      r.onload=function(){$('#i-text').value=String(r.result)};
+      r.onerror=function(){$('#i-err').textContent='No se pudo leer el archivo.'};
+      r.readAsText(f);
+    });
+  }
+
+  function resetView(){
+    var n=nCells(data[tab]);
+    openModal({
+      title:'Limpiar '+NAMES[tab],
+      body:'<p>Se eliminarán las <strong>'+n+' casillas</strong> de la vista '+NAMES[tab]+' con sus descripciones. La otra vista no cambia.</p><p class="note">Esta acción no se puede deshacer. Exporta un respaldo antes si lo necesitas.</p>',
+      actions:[
+        {label:'Cancelar',onClick:closeModal},
+        {label:'Vaciar '+NAMES[tab],kind:'danger',onClick:function(){
+          data[tab]={left:[],right:[]};
+          sel=null;$('#panel').hidden=true;document.body.classList.remove('panel-open');
+          saveTab(tab);closeModal();render();
+        }}
+      ]
+    });
+  }
+
+  function setTab(t){
+    if(t===tab) return;
+    tab=t;sel=null;confirmDel=false;curMatch=-1;
+    $('#panel').hidden=true;document.body.classList.remove('panel-open');
+    lsSet(KEYS.tab,tab);
+    render();
+  }
+
+  /* eventos */
+  document.addEventListener('click',function(e){
+    var t=e.target;
+    var tabBtn=t.closest('[data-tab]'); if(tabBtn){setTab(tabBtn.dataset.tab);return}
+    var add=t.closest('[data-add]'); if(add){addCell(add.dataset.add);return}
+    var cell=t.closest('.cell'); if(cell){openPanel(cell.dataset.side,cell.dataset.id,false);return}
+    if(t.closest('#p-close')){closePanel();return}
+    if(t.closest('#p-del')){confirmDel=true;drawDel();return}
+    if(t.closest('#p-del-no')){confirmDel=false;drawDel();return}
+    if(t.closest('#p-del-yes')){removeSelected();return}
+    if(t.closest('#btn-export')){exportJSON();return}
+    if(t.closest('#btn-import')){importDialog();return}
+    if(t.closest('#btn-reset')){resetView();return}
+    if(t.closest('#q-clear')){$('#q').value='';curMatch=-1;render();$('#q').focus();return}
+    if(t.id==='overlay'){closeModal()}
+  });
+  $('#f-num').addEventListener('input',onEdit);
+  $('#f-desc').addEventListener('input',onEdit);
+  $('#q').addEventListener('input',function(){curMatch=-1;render()});
+  $('#q').addEventListener('keydown',function(e){
+    if(e.key==='Enter'){e.preventDefault();jump(e.shiftKey?-1:1)}
+  });
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    var typing=tag==='input'||tag==='textarea';
+    if(e.key==='Escape'){
+      if(modalOpen){closeModal();return}
+      if($('#q').value&&document.activeElement===$('#q')){$('#q').value='';render();return}
+      if(sel){closePanel()}
+      return;
+    }
+    if(e.key==='/'&&!typing&&!modalOpen){e.preventDefault();$('#q').focus()}
+  });
+
+  render();
+  saveAll();
+})();
+</script>
