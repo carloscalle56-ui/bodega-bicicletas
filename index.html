@@ -81,6 +81,7 @@ button{cursor:pointer}
 .btn.danger{color:var(--danger);border-color:var(--danger)}
 .btn.danger:hover{box-shadow:3px 3px 0 var(--danger)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{background:var(--soft);border-color:var(--muted);color:var(--muted);cursor:not-allowed;transform:none;box-shadow:none}
 .status{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .status.warn{color:var(--danger);font-weight:600}
 .hint{margin:-6px 0 0;font-size:12px;color:var(--muted)}
@@ -119,6 +120,11 @@ button{cursor:pointer}
   background:radial-gradient(circle,var(--ink) 1.5px,transparent 2px) 0 0/6px 6px;
 }
 .cell:hover .grip{opacity:.9}
+.cell.free{border-style:dashed;border-bottom-color:var(--muted)}
+.cell.free .plate{background:var(--soft);color:var(--muted)}
+.cell.free .num{font-size:18px;letter-spacing:.06em;line-height:1.05}
+.cell.free .txt{opacity:.7}
+.panel-head .plate.free{background:var(--soft);color:var(--muted);font-size:20px;letter-spacing:.06em;line-height:1.05}
 .cell.has::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;background:var(--ink)}
 .cell.sel{outline:3px solid var(--accent);outline-offset:2px}
 .cell.match{background:var(--hl);color:var(--hl-ink)}
@@ -347,7 +353,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   function cellHTML(c,side,t){
     var m=t.length?matches(c,t):false;
     var has=!!c.desc.trim();
-    var cls='cell'+(has?' has':'')+(sel&&sel.id===c.id?' sel':'')+(m?' match':'')+(t.length&&!m?' dim':'');
+    var cls='cell'+(has?' has':'')+(isFree(c)&&!has?' free':'')+(sel&&sel.id===c.id?' sel':'')+(m?' match':'')+(t.length&&!m?' dim':'');
     var txt;
     if(!has) txt='<div class="txt none">Sin descripción</div>';
     else{
@@ -520,7 +526,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     sel={side:side,id:id}; confirmDel=false;
     $('#f-num').value=f.c.num;
     $('#f-desc').value=f.c.desc;
-    $('#p-plate').textContent=f.c.num||'—';
+    setPlate(f.c);
     $('#p-sub').textContent=NAMES[tab]+' · línea '+SIDES[side].toLowerCase();
     $('#p-saved').textContent='';
     drawDel();
@@ -535,17 +541,49 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     document.body.classList.remove('panel-open');
     render();
   }
+  var FREE='ESPACIO LIBRE';
+  function isFree(c){return String(c.num).trim().toUpperCase()===FREE}
+  function setPlate(c){
+    var p=$('#p-plate');
+    p.textContent=c.num||'—';
+    p.classList.toggle('free',isFree(c));
+  }
+  /* confirmDel: false, 'del' (eliminar casilla) o 'out' (sacar bicicleta) */
   function drawDel(){
     var z=$('#p-del-zone');
-    if(!confirmDel){z.innerHTML='<button class="btn danger" id="p-del">Eliminar casilla</button>';return}
-    z.innerHTML='<p style="margin:0 0 8px;font-weight:600">¿Eliminar esta casilla y su descripción?</p><div class="confirm-row"><button class="btn danger" id="p-del-yes">Sí, eliminar</button><button class="btn" id="p-del-no">Cancelar</button></div>';
+    var f=sel?findCell(sel.side,sel.id):null;
+    if(confirmDel==='del'){
+      z.innerHTML='<p style="margin:0 0 8px;font-weight:600">¿Eliminar esta casilla y su descripción?</p><div class="confirm-row"><button class="btn danger" id="p-del-yes">Sí, eliminar</button><button class="btn" id="p-confirm-no">Cancelar</button></div>';
+      return;
+    }
+    if(confirmDel==='out'){
+      z.innerHTML='<p style="margin:0 0 8px;font-weight:600">¿Sacar la bicicleta? Se borra la descripción y el número pasa a ESPACIO LIBRE.</p><div class="confirm-row"><button class="btn primary" id="p-out-yes">Sí, sacar bicicleta</button><button class="btn" id="p-confirm-no">Cancelar</button></div>';
+      return;
+    }
+    var already=f&&isFree(f.c)&&!f.c.desc.trim();
+    z.innerHTML='<div class="confirm-row"><button class="btn primary" id="p-out"'+(already?' disabled title="Este espacio ya está libre"':'')+'>Sacar bicicleta</button><button class="btn danger" id="p-del">Eliminar casilla</button></div>';
+  }
+  function takeOut(){
+    if(!sel) return;
+    var f=findCell(sel.side,sel.id); if(!f) return;
+    f.c.num=FREE;
+    f.c.desc='';
+    $('#f-num').value=f.c.num;
+    $('#f-desc').value='';
+    setPlate(f.c);
+    confirmDel=false;
+    drawDel();
+    saveTab(tab);
+    $('#p-saved').textContent='Bicicleta sacada · '+clock();
+    render();
   }
   function onEdit(){
     if(!sel) return;
     var f=findCell(sel.side,sel.id); if(!f) return;
     f.c.num=$('#f-num').value;
     f.c.desc=$('#f-desc').value;
-    $('#p-plate').textContent=f.c.num||'—';
+    setPlate(f.c);
+    drawDel();
     render();
     clearTimeout(saveTimer);
     saveTimer=setTimeout(function(){
@@ -674,9 +712,11 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     var add=t.closest('[data-add]'); if(add){addCell(add.dataset.add);return}
     var cell=t.closest('.cell'); if(cell){openPanel(cell.dataset.side,cell.dataset.id,false);return}
     if(t.closest('#p-close')){closePanel();return}
-    if(t.closest('#p-del')){confirmDel=true;drawDel();return}
-    if(t.closest('#p-del-no')){confirmDel=false;drawDel();return}
+    if(t.closest('#p-del')){confirmDel='del';drawDel();return}
+    if(t.closest('#p-out')){confirmDel='out';drawDel();return}
+    if(t.closest('#p-confirm-no')){confirmDel=false;drawDel();return}
     if(t.closest('#p-del-yes')){removeSelected();return}
+    if(t.closest('#p-out-yes')){takeOut();return}
     if(t.closest('#btn-export')){exportJSON();return}
     if(t.closest('#btn-import')){importDialog();return}
     if(t.closest('#btn-reset')){resetView();return}
