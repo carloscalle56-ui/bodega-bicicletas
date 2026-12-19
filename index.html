@@ -243,9 +243,9 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
       <button class="clear" id="q-clear" hidden aria-label="Borrar búsqueda">Borrar</button>
     </div>
     <div class="menu-wrap">
-      <button class="btn" id="btn-orden" aria-haspopup="true" aria-expanded="false" aria-controls="orden-menu">Orden: <span id="orden-lbl">Como los puse</span> ▾</button>
+      <button class="btn" id="btn-orden" aria-haspopup="true" aria-expanded="false" aria-controls="orden-menu">Orden: <span id="orden-lbl">Por defecto</span> ▾</button>
       <div class="menu" id="orden-menu" role="menu" aria-label="Orden de las casillas" hidden>
-        <button class="mi" role="menuitemradio" aria-checked="true" data-orden="manual"><span class="chk" aria-hidden="true">✓</span><span><strong>Como los puse</strong><small>Tu orden. Se puede arrastrar.</small></span></button>
+        <button class="mi" role="menuitemradio" aria-checked="true" data-orden="manual"><span class="chk" aria-hidden="true">✓</span><span><strong>Por defecto</strong><small>Tu orden. Se puede arrastrar.</small></span></button>
         <button class="mi" role="menuitemradio" aria-checked="false" data-orden="asc"><span class="chk" aria-hidden="true">✓</span><span><strong>De menor a mayor</strong><small>Solo cambia cómo se ve.</small></span></button>
       </div>
     </div>
@@ -360,7 +360,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     }).map(function(o){return o.c});
   }
   var HINT_MANUAL='Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.';
-  var HINT_ASC='Orden de menor a mayor: solo cambia cómo se ve. Tu orden se conserva; elige «Como los puse» para verlo y poder arrastrar.';
+  var HINT_ASC='Orden de menor a mayor: solo cambia cómo se ve. Tu orden se conserva; elige «Por defecto» para verlo y poder arrastrar.';
 
   function saveTab(t){
     lsSet(KEYS[t],JSON.stringify(data[t]));
@@ -408,7 +408,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     document.body.setAttribute('data-zone',tab);
     $('#plan').classList.toggle('sorted',orden==='asc');
     $('#hint').innerHTML=orden==='asc'?HINT_ASC:HINT_MANUAL;
-    $('#orden-lbl').textContent=orden==='asc'?'De menor a mayor':'Como los puse';
+    $('#orden-lbl').textContent=orden==='asc'?'De menor a mayor':'Por defecto';
     document.querySelectorAll('[data-orden]').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.orden===orden))});
     ['left','right'].forEach(function(side){
       var list=viewList(side);
@@ -555,7 +555,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     if(orden!=='manual'){
       if(/^Arrow/.test(e.key)){
         e.preventDefault();
-        var st=$('#status');st.textContent='Para mover casillas, elige «Como los puse» en Orden';st.className='status';
+        var st=$('#status');st.textContent='Para mover casillas, elige «Por defecto» en Orden';st.className='status';
       }
       return;
     }
@@ -776,7 +776,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     endDrag();
     render();
     var st=$('#status');
-    st.textContent=(o==='asc'?'Orden de menor a mayor':'Orden como los pusiste')+' · '+clock();
+    st.textContent=(o==='asc'?'Orden de menor a mayor':'Orden por defecto')+' · '+clock();
     st.className='status';
   }
 
