@@ -1,5 +1,5 @@
 <title>Organizador de bodega</title>
-<meta name="claude:search" content="Organizador de bodega o almacén con dos pestañas, Piso y Colgadas. Cada una muestra dos estanterías paralelas con un pasillo vacío en el medio, marcado como piso industrial. Las casillas se añaden, se numeran, se describen y se arrastran para reordenarlas o pasarlas de una línea a otra. Incluye búsqueda con resaltado, orden manual o de menor a mayor y respaldo JSON. Los datos se guardan en el navegador.">
+<meta name="claude:search" content="Organizador de bodega o almacén con dos pestañas, Piso y Colgadas. Cada una muestra dos estanterías paralelas con un pasillo vacío en el medio, marcado como piso industrial. Las casillas se añaden, se numeran, se describen y se arrastran para reordenarlas o pasarlas de una línea a otra. Incluye búsqueda con resaltado, orden por defecto o de menor a mayor, contador de todas las bicicletas, lista completa con casillas para marcar y respaldo JSON. Los datos se guardan en el navegador.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -57,7 +57,11 @@ button{cursor:pointer}
 .brand{display:flex;align-items:center;gap:14px;font-family:var(--font-display);font-weight:700;font-size:32px;letter-spacing:.03em;text-transform:uppercase;line-height:1}
 .logo{width:38px;height:38px;background:var(--zone);border:2px solid var(--bar-ink);position:relative;flex:none}
 .logo::before{content:"";position:absolute;inset:6px;background:repeating-linear-gradient(to bottom,var(--zone-ink) 0 4px,transparent 4px 9px)}
-.tabs{display:flex;gap:10px}
+.tabs{display:flex;gap:10px;flex-basis:100%}
+.total{display:flex;align-items:center;gap:12px;color:var(--bar-ink)}
+.total-n{font-family:var(--font-display);font-weight:700;font-size:48px;line-height:1;color:var(--bar-ink);font-variant-numeric:tabular-nums}
+.total-l{display:flex;flex-direction:column;font-family:var(--font-display);font-weight:700;font-size:19px;letter-spacing:.08em;text-transform:uppercase;line-height:1.05}
+.total-l small{font-family:var(--font-body);font-weight:500;font-size:12px;letter-spacing:0;text-transform:none;opacity:.85;margin-top:3px}
 .tab{
   background:transparent;border:2px solid var(--bar-ink);color:var(--bar-ink);
   font-family:var(--font-display);font-weight:700;font-size:24px;letter-spacing:.05em;text-transform:uppercase;line-height:1;
@@ -98,6 +102,28 @@ button{cursor:pointer}
 .mi[aria-checked="false"] .chk{visibility:hidden}
 .mi strong{display:block;font-weight:600}
 .mi small{display:block;color:var(--muted);font-size:12px}
+.cell.ok .plate{position:relative}
+.cell.ok .plate::after{content:"✓";position:absolute;top:2px;left:5px;font-family:var(--font-body);font-size:11px;font-weight:700;line-height:1}
+
+/* lista completa */
+.modal.wide{width:min(760px,100%)}
+.lc-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.lc-sum{font-weight:600;font-variant-numeric:tabular-nums}
+.lc{border:2px solid var(--line);max-height:52vh;overflow:auto;background:var(--bg)}
+.lc-row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--soft);cursor:pointer;background:var(--surface)}
+.lc-row:last-child{border-bottom:0}
+.lc-row:hover{background:var(--soft)}
+.lc-row.on{background:var(--soft)}
+.lc-row input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.lc-plate{flex:none;min-width:60px;padding:5px 10px;text-align:center;border:2px solid var(--line);font-family:var(--font-display);font-weight:700;font-size:26px;line-height:1;overflow-wrap:anywhere}
+.lc-body{display:flex;flex-direction:column;min-width:0;flex:1}
+.lc-desc{overflow-wrap:anywhere}
+.lc-desc em{color:var(--muted)}
+.lc-where{font-size:12px;color:var(--muted)}
+.z-piso{background:#ffbe0b;color:#0f1720}
+.z-colgadas{background:#2457f5;color:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .z-colgadas{background:#5b8cff;color:#0a0d11}}
+:root[data-theme="dark"] .z-colgadas{background:#5b8cff;color:#0a0d11}
 .plan.sorted .grip{display:none}
 .plan.sorted .cell,.plan.sorted .cell:active{cursor:pointer}
 .plan.sorted .cell .txt{padding-right:14px}
@@ -228,6 +254,10 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   <div class="masthead">
     <header class="top">
       <div class="brand"><span class="logo" aria-hidden="true"></span><span>Organizador de bodega</span></div>
+      <div class="total" role="status" aria-label="Total de bicicletas">
+        <span class="total-n" id="total-n">0</span>
+        <span class="total-l">Todas las bicicletas<small id="total-d"></small></span>
+      </div>
       <div class="tabs" role="tablist" aria-label="Zonas de la bodega">
         <button class="tab" role="tab" id="tab-piso" data-tab="piso" aria-selected="true">Piso <span class="n" id="n-piso">0</span></button>
         <button class="tab" role="tab" id="tab-colgadas" data-tab="colgadas" aria-selected="false">Colgadas <span class="n" id="n-colgadas">0</span></button>
@@ -249,6 +279,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
         <button class="mi" role="menuitemradio" aria-checked="false" data-orden="asc"><span class="chk" aria-hidden="true">✓</span><span><strong>De menor a mayor</strong><small>Solo cambia cómo se ve.</small></span></button>
       </div>
     </div>
+    <button class="btn" id="btn-lista">Lista completa</button>
     <button class="btn" id="btn-export">Exportar JSON</button>
     <button class="btn" id="btn-import">Importar JSON</button>
     <button class="btn danger" id="btn-reset">Limpiar vista</button>
@@ -326,7 +357,9 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     return (Array.isArray(a)?a:[]).map(function(c){
       c=c||{};
       var id=String(c.id||uid()); while(seen[id]) id=uid(); seen[id]=1;
-      return {id:id,num:String(c.num==null?'':c.num),desc:String(c.desc==null?'':c.desc)};
+      var o={id:id,num:String(c.num==null?'':c.num),desc:String(c.desc==null?'':c.desc)};
+      if(c.ok===true) o.ok=true;
+      return o;
     });
   }
   function cleanPage(p){p=p||{};return {left:cleanList(p.left),right:cleanList(p.right)}}
@@ -358,6 +391,25 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
       if(ex!==ey) return ex?1:-1;
       return cmpText(String(x.c.num).trim(),String(y.c.num).trim())||(x.i-y.i);
     }).map(function(o){return o.c});
+  }
+  /* una bicicleta es toda casilla que no es ESPACIO LIBRE ni está vacía */
+  function isBike(c){return !isFree(c)&&!!(String(c.num).trim()||String(c.desc).trim())}
+  function countBikes(p){return p.left.concat(p.right).filter(isBike).length}
+  function allBikes(){
+    var out=[];
+    ['piso','colgadas'].forEach(function(z){
+      ['left','right'].forEach(function(s){
+        data[z][s].forEach(function(c,i){if(isBike(c)) out.push({c:c,z:z,s:s,i:i})});
+      });
+    });
+    out.sort(function(a,b){
+      var r=cmpText(String(b.c.num).trim(),String(a.c.num).trim());
+      if(r) return r;
+      if(a.z!==b.z) return a.z==='piso'?-1:1;
+      if(a.s!==b.s) return a.s==='left'?-1:1;
+      return a.i-b.i;
+    });
+    return out;
   }
   var HINT_MANUAL='Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.';
   var HINT_ASC='Orden de menor a mayor: solo cambia cómo se ve. Tu orden se conserva; elige «Por defecto» para verlo y poder arrastrar.';
@@ -393,14 +445,14 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   function cellHTML(c,side,t){
     var m=t.length?matches(c,t):false;
     var has=!!c.desc.trim();
-    var cls='cell'+(has?' has':'')+(isFree(c)&&!has?' free':'')+(sel&&sel.id===c.id?' sel':'')+(m?' match':'')+(t.length&&!m?' dim':'');
+    var cls='cell'+(c.ok?' ok':'')+(has?' has':'')+(isFree(c)&&!has?' free':'')+(sel&&sel.id===c.id?' sel':'')+(m?' match':'')+(t.length&&!m?' dim':'');
     var txt;
     if(!has) txt='<div class="txt none">Sin descripción</div>';
     else{
       var shown=(m&&t.length)?(snippet(c.desc,t)||c.desc):c.desc.replace(/\s+/g,' ');
       txt='<div class="txt"><span>'+hl(shown,t)+'</span></div>';
     }
-    return '<div class="'+cls+'" role="button" tabindex="0" draggable="'+(orden==='manual'?'true':'false')+'" data-id="'+esc(c.id)+'" data-side="'+side+'" aria-label="Casilla '+esc(c.num||'sin número')+(has?', con descripción':'')+'.'+(orden==='manual'?' Alt y flechas para mover.':'')+'">'+
+    return '<div class="'+cls+'" role="button" tabindex="0" draggable="'+(orden==='manual'?'true':'false')+'" data-id="'+esc(c.id)+'" data-side="'+side+'" aria-label="Casilla '+esc(c.num||'sin número')+(has?', con descripción':'')+(c.ok?', marcada':'')+'.'+(orden==='manual'?' Alt y flechas para mover.':'')+'">'+
       '<span class="plate"><span class="num">'+(c.num?hl(c.num,t):'—')+'</span></span>'+txt+'<span class="grip" aria-hidden="true"></span></div>';
   }
   function render(){
@@ -417,8 +469,11 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     });
     ['piso','colgadas'].forEach(function(k){
       $('#tab-'+k).setAttribute('aria-selected',String(k===tab));
-      $('#n-'+k).textContent=data[k].left.length+data[k].right.length;
+      $('#n-'+k).textContent=countBikes(data[k]);
     });
+    var np=countBikes(data.piso),nc=countBikes(data.colgadas);
+    $('#total-n').textContent=np+nc;
+    $('#total-d').textContent='Piso '+np+' · Colgadas '+nc;
     updateInfo(t);
   }
   function matchEls(){return Array.prototype.slice.call(document.querySelectorAll('.cell.match'))}
@@ -620,6 +675,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     var f=findCell(sel.side,sel.id); if(!f) return;
     f.c.num=FREE;
     f.c.desc='';
+    delete f.c.ok;
     $('#f-num').value=f.c.num;
     $('#f-desc').value='';
     setPlate(f.c);
@@ -634,6 +690,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     var f=findCell(sel.side,sel.id); if(!f) return;
     f.c.num=$('#f-num').value;
     f.c.desc=$('#f-desc').value;
+    if(isFree(f.c)) delete f.c.ok;
     setPlate(f.c);
     drawDel();
     render();
@@ -658,6 +715,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   var modalOpen=false;
   function openModal(o){
     var m=$('#modal');
+    m.className='modal'+(o.wide?' wide':'');
     m.innerHTML='<h3 id="m-title">'+esc(o.title)+'</h3>';
     var body=document.createElement('div');
     body.style.cssText='display:flex;flex-direction:column;gap:10px';
@@ -743,6 +801,57 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     });
   }
 
+  /* lista completa: todas las bicicletas de Piso y Colgadas, de mayor a menor, con casilla para marcar */
+  function listDialog(){
+    var items=allBikes();
+    openModal({
+      title:'Lista completa',wide:true,
+      body:'<div class="lc-bar"><span class="lc-sum" id="lc-sum"></span><span class="note">De mayor a menor número</span></div><div class="lc" id="lc"></div>',
+      actions:[
+        {label:'Desmarcar todas',onClick:function(){clearAll()}},
+        {label:'Cerrar',kind:'primary',onClick:closeModal}
+      ]
+    });
+    var lc=$('#lc'),sum=$('#lc-sum'),clr=$('#modal .acts .btn'),armed=null;
+    if(!items.length){lc.innerHTML='<p class="empty" style="padding:14px">Todavía no hay bicicletas. Añade casillas en Piso o Colgadas.</p>'}
+    else lc.innerHTML=items.map(function(it,k){
+      var d=it.c.desc.trim();
+      return '<label class="lc-row'+(it.c.ok?' on':'')+'">'+
+        '<input type="checkbox" data-k="'+k+'"'+(it.c.ok?' checked':'')+' aria-label="Marcar la bicicleta '+esc(it.c.num||'sin número')+' de '+NAMES[it.z]+'">'+
+        '<span class="lc-plate z-'+it.z+'">'+(it.c.num?esc(it.c.num):'—')+'</span>'+
+        '<span class="lc-body"><span class="lc-desc">'+(d?esc(d):'<em>Sin descripción</em>')+'</span>'+
+        '<span class="lc-where">'+NAMES[it.z]+' · '+SIDES[it.s].toLowerCase()+'</span></span></label>';
+    }).join('');
+    function marked(){return items.filter(function(it){return it.c.ok}).length}
+    function upd(){
+      var m=marked();
+      sum.textContent=items.length+(items.length===1?' bicicleta':' bicicletas')+' · Marcadas '+m;
+      clr.disabled=!m;
+    }
+    function resetClr(){clearTimeout(armed);armed=null;clr.textContent='Desmarcar todas'}
+    function clearAll(){
+      if(!armed){
+        clr.textContent='¿Seguro? Pulsa otra vez';
+        armed=setTimeout(resetClr,4000);
+        return;
+      }
+      resetClr();
+      items.forEach(function(it){delete it.c.ok});
+      saveTab('piso');saveTab('colgadas');
+      lc.querySelectorAll('input').forEach(function(i){i.checked=false;i.closest('.lc-row').classList.remove('on')});
+      render();upd();
+    }
+    lc.addEventListener('change',function(e){
+      var inp=e.target; if(!inp||inp.type!=='checkbox') return;
+      var it=items[+inp.dataset.k]; if(!it) return;
+      if(inp.checked) it.c.ok=true; else delete it.c.ok;
+      inp.closest('.lc-row').classList.toggle('on',inp.checked);
+      saveTab(it.z);
+      render();upd();
+    });
+    upd();
+  }
+
   function resetView(){
     var n=nCells(data[tab]);
     openModal({
@@ -804,6 +913,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     if(t.closest('#p-confirm-no')){confirmDel=false;drawDel();return}
     if(t.closest('#p-del-yes')){removeSelected();return}
     if(t.closest('#p-out-yes')){takeOut();return}
+    if(t.closest('#btn-lista')){listDialog();return}
     if(t.closest('#btn-export')){exportJSON();return}
     if(t.closest('#btn-import')){importDialog();return}
     if(t.closest('#btn-reset')){resetView();return}
