@@ -1,5 +1,5 @@
 <title>Organizador de bodega</title>
-<meta name="claude:search" content="Organizador de bodega o almacén con dos pestañas, Piso y Colgadas. Cada una muestra dos estanterías paralelas con un pasillo vacío en el medio, marcado como piso industrial. Las casillas se añaden, se numeran, se describen y se arrastran para reordenarlas o pasarlas de una línea a otra. Incluye búsqueda con resaltado y respaldo JSON. Los datos se guardan en el navegador.">
+<meta name="claude:search" content="Organizador de bodega o almacén con dos pestañas, Piso y Colgadas. Cada una muestra dos estanterías paralelas con un pasillo vacío en el medio, marcado como piso industrial. Las casillas se añaden, se numeran, se describen y se arrastran para reordenarlas o pasarlas de una línea a otra. Incluye búsqueda con resaltado, orden manual o de menor a mayor y respaldo JSON. Los datos se guardan en el navegador.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -86,6 +86,21 @@ button{cursor:pointer}
 .status.warn{color:var(--danger);font-weight:600}
 .hint{margin:-6px 0 0;font-size:12px;color:var(--muted)}
 .hint kbd{font-family:var(--font-body);font-size:11px;font-weight:600;border:1.5px solid var(--muted);padding:0 5px}
+
+/* menú de orden */
+.menu-wrap{position:relative}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:15;min-width:270px;background:var(--surface);border:2px solid var(--line);box-shadow:4px 4px 0 var(--line);display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.mi{display:flex;align-items:flex-start;gap:10px;text-align:left;border:0;background:transparent;padding:10px 14px;width:100%}
+.mi + .mi{border-top:2px solid var(--soft)}
+.mi:hover{background:var(--soft)}
+.mi .chk{width:14px;flex:none;font-weight:700;line-height:1.3}
+.mi[aria-checked="false"] .chk{visibility:hidden}
+.mi strong{display:block;font-weight:600}
+.mi small{display:block;color:var(--muted);font-size:12px}
+.plan.sorted .grip{display:none}
+.plan.sorted .cell,.plan.sorted .cell:active{cursor:pointer}
+.plan.sorted .cell .txt{padding-right:14px}
 
 /* plano */
 .plan{
@@ -227,12 +242,19 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
       <span class="info" id="q-info" aria-live="polite"></span>
       <button class="clear" id="q-clear" hidden aria-label="Borrar búsqueda">Borrar</button>
     </div>
+    <div class="menu-wrap">
+      <button class="btn" id="btn-orden" aria-haspopup="true" aria-expanded="false" aria-controls="orden-menu">Orden: <span id="orden-lbl">Como los puse</span> ▾</button>
+      <div class="menu" id="orden-menu" role="menu" aria-label="Orden de las casillas" hidden>
+        <button class="mi" role="menuitemradio" aria-checked="true" data-orden="manual"><span class="chk" aria-hidden="true">✓</span><span><strong>Como los puse</strong><small>Tu orden. Se puede arrastrar.</small></span></button>
+        <button class="mi" role="menuitemradio" aria-checked="false" data-orden="asc"><span class="chk" aria-hidden="true">✓</span><span><strong>De menor a mayor</strong><small>Solo cambia cómo se ve.</small></span></button>
+      </div>
+    </div>
     <button class="btn" id="btn-export">Exportar JSON</button>
     <button class="btn" id="btn-import">Importar JSON</button>
     <button class="btn danger" id="btn-reset">Limpiar vista</button>
     <span class="status" id="status">Guardado automático</span>
   </div>
-  <p class="hint">Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.</p>
+  <p class="hint" id="hint">Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.</p>
 
   <main class="plan" id="plan" aria-label="Plano de la zona">
     <section class="col" data-side="left" aria-labelledby="h-left">
@@ -322,6 +344,24 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   var saveTimer=null;
   var drag=null, dropTo=null;
 
+  /* orden de vista: 'manual' (como los puso la persona) o 'asc' (menor a mayor).
+     El orden manual es el de los datos y nunca se toca desde la vista ordenada. */
+  var ORDEN_KEY='bodega:orden:v1';
+  var orden=lsGet(ORDEN_KEY)==='asc'?'asc':'manual';
+  var collator=(typeof Intl!=='undefined'&&Intl.Collator)?new Intl.Collator('es',{numeric:true,sensitivity:'base'}):null;
+  function cmpText(a,b){return collator?collator.compare(a,b):(a<b?-1:a>b?1:0)}
+  function viewList(side){
+    var list=data[tab][side];
+    if(orden!=='asc') return list;
+    return list.map(function(c,i){return {c:c,i:i}}).sort(function(x,y){
+      var ex=isFree(x.c)||!String(x.c.num).trim(), ey=isFree(y.c)||!String(y.c.num).trim();
+      if(ex!==ey) return ex?1:-1;
+      return cmpText(String(x.c.num).trim(),String(y.c.num).trim())||(x.i-y.i);
+    }).map(function(o){return o.c});
+  }
+  var HINT_MANUAL='Arrastra una casilla para reordenarla o pasarla a la otra línea. Con el teclado: enfoca una casilla y usa <kbd>Alt</kbd> + flechas.';
+  var HINT_ASC='Orden de menor a mayor: solo cambia cómo se ve. Tu orden se conserva; elige «Como los puse» para verlo y poder arrastrar.';
+
   function saveTab(t){
     lsSet(KEYS[t],JSON.stringify(data[t]));
     var st=$('#status');
@@ -360,15 +400,19 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
       var shown=(m&&t.length)?(snippet(c.desc,t)||c.desc):c.desc.replace(/\s+/g,' ');
       txt='<div class="txt"><span>'+hl(shown,t)+'</span></div>';
     }
-    return '<div class="'+cls+'" role="button" tabindex="0" draggable="true" data-id="'+esc(c.id)+'" data-side="'+side+'" aria-label="Casilla '+esc(c.num||'sin número')+(has?', con descripción':'')+'. Alt y flechas para mover.">'+
+    return '<div class="'+cls+'" role="button" tabindex="0" draggable="'+(orden==='manual'?'true':'false')+'" data-id="'+esc(c.id)+'" data-side="'+side+'" aria-label="Casilla '+esc(c.num||'sin número')+(has?', con descripción':'')+'.'+(orden==='manual'?' Alt y flechas para mover.':'')+'">'+
       '<span class="plate"><span class="num">'+(c.num?hl(c.num,t):'—')+'</span></span>'+txt+'<span class="grip" aria-hidden="true"></span></div>';
   }
   function render(){
     var t=terms(), page=data[tab];
     document.body.setAttribute('data-zone',tab);
+    $('#plan').classList.toggle('sorted',orden==='asc');
+    $('#hint').innerHTML=orden==='asc'?HINT_ASC:HINT_MANUAL;
+    $('#orden-lbl').textContent=orden==='asc'?'De menor a mayor':'Como los puse';
+    document.querySelectorAll('[data-orden]').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.orden===orden))});
     ['left','right'].forEach(function(side){
-      var list=page[side];
-      $('#cells-'+side).innerHTML=list.length?list.map(function(c){return cellHTML(c,side,t)}).join(''):'<p class="empty">Sin casillas en esta línea. Añade una o suelta aquí una casilla.</p>';
+      var list=viewList(side);
+      $('#cells-'+side).innerHTML=list.length?list.map(function(c){return cellHTML(c,side,t)}).join(''):'<p class="empty">Sin casillas en esta línea.'+(orden==='asc'?'':' Añade una o suelta aquí una casilla.')+'</p>';
       $('#c-'+side).textContent=list.length?String(list.length):'';
     });
     ['piso','colgadas'].forEach(function(k){
@@ -508,6 +552,13 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     var side=cell.dataset.side,id=cell.dataset.id;
     if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel(side,id,true);return}
     if(!e.altKey) return;
+    if(orden!=='manual'){
+      if(/^Arrow/.test(e.key)){
+        e.preventDefault();
+        var st=$('#status');st.textContent='Para mover casillas, elige «Como los puse» en Orden';st.className='status';
+      }
+      return;
+    }
     var f=findCell(side,id); if(!f) return;
     var moved=false,toSide=side;
     if(e.key==='ArrowUp'&&f.i>0) moved=moveCell(side,id,side,f.i-1);
@@ -536,6 +587,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     if(focusNum){var n=$('#f-num');n.focus();n.select()}
   }
   function closePanel(){
+    flushSave();
     sel=null;confirmDel=false;
     $('#panel').hidden=true;
     document.body.classList.remove('panel-open');
@@ -586,11 +638,21 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     drawDel();
     render();
     clearTimeout(saveTimer);
+    var tt=tab; dirtyTab=tt;
     saveTimer=setTimeout(function(){
-      saveTab(tab);
+      saveTab(tt); dirtyTab=null;
       $('#p-saved').textContent='Guardado '+clock();
     },250);
   }
+  /* guarda de inmediato lo que esté pendiente (al cerrar el panel, cambiar de pestaña o salir) */
+  var dirtyTab=null;
+  function flushSave(){
+    if(!dirtyTab) return;
+    clearTimeout(saveTimer);
+    saveTab(dirtyTab); dirtyTab=null;
+  }
+  window.addEventListener('pagehide',flushSave);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden') flushSave()});
 
   /* modales */
   var modalOpen=false;
@@ -697,8 +759,30 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     });
   }
 
+  function openMenu(){
+    $('#orden-menu').hidden=false;
+    $('#btn-orden').setAttribute('aria-expanded','true');
+  }
+  function closeMenu(){
+    $('#orden-menu').hidden=true;
+    $('#btn-orden').setAttribute('aria-expanded','false');
+  }
+  function setOrden(o){
+    o=o==='asc'?'asc':'manual';
+    closeMenu();
+    if(o===orden) return;
+    orden=o;
+    lsSet(ORDEN_KEY,o);
+    endDrag();
+    render();
+    var st=$('#status');
+    st.textContent=(o==='asc'?'Orden de menor a mayor':'Orden como los pusiste')+' · '+clock();
+    st.className='status';
+  }
+
   function setTab(t){
     if(t===tab) return;
+    flushSave();
     tab=t;sel=null;confirmDel=false;curMatch=-1;
     $('#panel').hidden=true;document.body.classList.remove('panel-open');
     lsSet(KEYS.tab,tab);
@@ -708,6 +792,9 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
   /* eventos */
   document.addEventListener('click',function(e){
     var t=e.target;
+    if(t.closest('#btn-orden')){if($('#orden-menu').hidden) openMenu(); else closeMenu(); return}
+    var oi=t.closest('[data-orden]'); if(oi){setOrden(oi.dataset.orden);$('#btn-orden').focus();return}
+    if(!$('#orden-menu').hidden) closeMenu();
     var tabBtn=t.closest('[data-tab]'); if(tabBtn){setTab(tabBtn.dataset.tab);return}
     var add=t.closest('[data-add]'); if(add){addCell(add.dataset.add);return}
     var cell=t.closest('.cell'); if(cell){openPanel(cell.dataset.side,cell.dataset.id,false);return}
@@ -733,6 +820,7 @@ mark{background:var(--hl);color:var(--hl-ink);padding:0 1px}
     var tag=(e.target.tagName||'').toLowerCase();
     var typing=tag==='input'||tag==='textarea';
     if(e.key==='Escape'){
+      if(!$('#orden-menu').hidden){closeMenu();$('#btn-orden').focus();return}
       if(modalOpen){closeModal();return}
       if($('#q').value&&document.activeElement===$('#q')){$('#q').value='';render();return}
       if(sel){closePanel()}
